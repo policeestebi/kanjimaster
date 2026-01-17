@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanji Master - N5 a N3</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans JP', sans-serif; }
+        .border-jlpt5 { border-left-color: #3b82f6 !important; }
+        .border-jlpt4 { border-left-color: #22c55e !important; }
+        .border-jlpt3 { border-left-color: #a855f7 !important; }
+        .active-btn { background-color: #1e293b !important; color: white !important; shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+
+    <div class="max-w-6xl mx-auto p-4 md:p-8">
+        <header class="bg-white rounded-3xl shadow-sm p-6 mb-8 border border-slate-200 text-center">
+            <h1 class="text-4xl font-extrabold text-slate-800 mb-6">Kanji Master N5-N3</h1>
+
+            <div class="relative max-w-2xl mx-auto mb-8">
+                <input type="text" id="buscador" onkeyup="filtrarYBuscar()" 
+                    placeholder="Buscar por Heisig, significado, lectura o kanji..." 
+                    class="block w-full px-6 py-4 border-2 border-slate-200 rounded-2xl focus:ring-2 focus:ring-slate-400 outline-none transition shadow-sm font-medium">
+            </div>
+
+            <div id="filter-container" class="flex flex-wrap justify-center gap-3">
+                <button onclick="cambiarFiltro('Todos', this)" class="filter-btn px-6 py-2 rounded-xl font-bold bg-white text-slate-600 border-2 border-slate-200 active-btn">Todos</button>
+                <button onclick="cambiarFiltro('JLPT-5', this)" class="filter-btn px-6 py-2 rounded-xl font-bold bg-white text-blue-700 border-2 border-blue-200">JLPT-5</button>
+                <button onclick="cambiarFiltro('JLPT-4', this)" class="filter-btn px-6 py-2 rounded-xl font-bold bg-white text-green-700 border-2 border-green-200">JLPT-4</button>
+                <button onclick="cambiarFiltro('JLPT-3', this)" class="filter-btn px-6 py-2 rounded-xl font-bold bg-white text-purple-700 border-2 border-purple-200">JLPT-3</button>
+                
+                <button onclick="limpiarCache()" class="ml-4 text-red-500 font-bold hover:underline text-sm uppercase tracking-widest">🔄 Refrescar Datos</button>
+            </div>
+            <p id="status-msg" class="text-[10px] text-slate-400 mt-4 font-bold uppercase"></p>
+        </header>
+
+        <div id="kanji-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </div>
+
+    <script>
+        let todosLosKanjis = [];
+        let filtroNivelActual = 'Todos';
+
+        async function inicializarApp() {
+            const cacheKey = 'kanji_db_v2';
+            const cachedData = localStorage.getItem(cacheKey);
+            
+            if (cachedData) {
+                todosLosKanjis = JSON.parse(cachedData);
+                document.getElementById('status-msg').innerText = "Modo: Cache Local Activo (" + todosLosKanjis.length + " kanjis)";
+                mostrarKanjis(todosLosKanjis);
+            } else {
+                try {
+                    const response = await fetch('kanjis.json');
+                    todosLosKanjis = await response.json();
+                    localStorage.setItem(cacheKey, JSON.stringify(todosLosKanjis));
+                    mostrarKanjis(todosLosKanjis);
+                } catch (e) {
+                    document.getElementById('kanji-container').innerHTML = "<p class='text-center col-span-full py-20 text-slate-400 font-bold'>Error al cargar datos. Asegúrate de ejecutar el script de Python.</p>";
+                }
+            }
+        }
+
+        function mostrarKanjis(lista) {
+            const container = document.getElementById('kanji-container');
+            container.innerHTML = lista.map(k => {
+                let borderClass = "";
+                let tagClass = "";
+                const nivel = k.nivel.trim();
+                if (nivel === 'JLPT-5') { borderClass = "border-jlpt5"; tagClass = "bg-blue-100 text-blue-700"; }
+                else if (nivel === 'JLPT-4') { borderClass = "border-jlpt4"; tagClass = "bg-green-100 text-green-700"; }
+                else if (nivel === 'JLPT-3') { borderClass = "border-jlpt3"; tagClass = "bg-purple-100 text-purple-700"; }
+
+                return `
+                <div class="bg-white rounded-2xl shadow-sm border-l-8 ${borderClass} p-6 hover:shadow-xl transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-start mb-4">
+                            <span class="px-3 py-1 rounded-lg text-xs font-black ${tagClass}">${nivel}</span>
+                            <span class="text-[10px] text-slate-400 font-bold uppercase italic">Heisig: ${k.heisig || 'N/A'}</span>
+                        </div>
+                        
+                        <div class="flex items-center gap-6">
+                            <div class="text-7xl font-bold text-slate-800">${k.kanji}</div>
+                            <div class="flex-1">
+                                <h3 class="text-xl font-bold text-slate-900 leading-tight">${k.significado}</h3>
+                                <p class="text-[11px] text-slate-400 font-medium mt-1 leading-snug lowercase italic">${k.lectura}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 flex gap-2 border-t pt-4">
+                        <a href="${k.link}" target="_blank" class="flex-1 text-center text-[9px] font-black text-slate-400 hover:text-blue-500 uppercase tracking-widest border border-slate-200 py-2 rounded-lg transition">
+                            Jisho ↗
+                        </a>
+                        <a href="${k.kanjiAlive}" target="_blank" class="flex-1 text-center text-[9px] font-black text-slate-400 hover:text-orange-500 uppercase tracking-widest border border-slate-200 py-2 rounded-lg transition">
+                            Kanji Alive ↗
+                        </a>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function filtrarYBuscar() {
+            const query = document.getElementById('buscador').value.toLowerCase().trim();
+            
+            const filtrados = todosLosKanjis.filter(k => {
+                const coincideNivel = (filtroNivelActual === 'Todos' || k.nivel.trim() === filtroNivelActual);
+                const coincideBusqueda = (
+                    k.kanji.includes(query) || 
+                    k.heisig.toLowerCase().includes(query) ||
+                    k.significado.toLowerCase().includes(query) || 
+                    k.lectura.toLowerCase().includes(query)
+                );
+                return coincideNivel && coincideBusqueda;
+            });
+            
+            mostrarKanjis(filtrados);
+        }
+
+        function cambiarFiltro(nivel, elemento) {
+            filtroNivelActual = nivel;
+            
+            // Limpiar clase activa de todos los botones
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active-btn');
+            });
+            
+            // Agregar clase activa al botón presionado
+            elemento.classList.add('active-btn');
+            
+            filtrarYBuscar();
+        }
+
+        function limpiarCache() {
+            localStorage.removeItem('kanji_db_v2');
+            location.reload();
+        }
+
+        window.onload = inicializarApp;
+    </script>
+</body>
+</html>
